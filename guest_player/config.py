@@ -4,9 +4,12 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING
 
+from music_assistant_models.config_entries import ConfigEntry
+from music_assistant_models.enums import ConfigEntryType
+
 if TYPE_CHECKING:
     from music_assistant.mass import MusicAssistant
-    from music_assistant_models.config_entries import ConfigEntry, ConfigValueType
+    from music_assistant_models.config_entries import ConfigValueType, ProviderConfig
 
 CONF_PUBLIC_BASE_URL = "public_base_url"
 CONF_SITE_NAME = "site_name"
@@ -35,9 +38,11 @@ async def get_config_entries(
     action: str | None = None,
     values: dict[str, ConfigValueType] | None = None,
 ) -> tuple[ConfigEntry, ...]:
-    """Return Config entries to setup this provider."""
-    from music_assistant_models.config_entries import ConfigEntry, ConfigEntryType
+    """Return Config entries to setup this provider.
 
+    The entries are static; the arguments are the signature Music Assistant calls this with.
+    """
+    del mass, instance_id, action, values
     return (
         ConfigEntry(
             key=CONF_PUBLIC_BASE_URL,
@@ -112,3 +117,15 @@ async def get_config_entries(
             required=False,
         ),
     )
+
+
+def get_str(config: ProviderConfig, key: str, default: str) -> str:
+    """Read a string config value, falling back to the default when unset."""
+    value = config.get_value(key, default)
+    return default if value is None else str(value)
+
+
+def get_bool(config: ProviderConfig, key: str, *, default: bool) -> bool:
+    """Read a boolean config value, falling back to the default when unset."""
+    value = config.get_value(key, default)
+    return default if value is None else bool(value)

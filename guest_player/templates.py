@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import html
 import json
+from dataclasses import dataclass
 from typing import Any
 
 COMMON_FONTS = """<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">"""
@@ -11,7 +12,14 @@ COMMON_FONTS = """<link rel="preconnect" href="https://fonts.googleapis.com"><li
 COMMON_FONTS_ICONS = f"""{COMMON_FONTS}<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">"""
 
 
-def get_base_css(theme_color: str, panel_bg: str = "rgba(28, 25, 23, 0.7)", border: str = "rgba(255, 255, 255, 0.08)") -> str:
+def _js(value: object) -> str:
+    """Serialise a value as a JavaScript literal that is safe inside an inline <script>."""
+    return json.dumps(value).replace("</", "<\\/")
+
+
+def get_base_css(
+    theme_color: str, panel_bg: str = "rgba(28, 25, 23, 0.7)", border: str = "rgba(255, 255, 255, 0.08)"
+) -> str:
     """Return minified base theme CSS variables and global typography reset."""
     return f":root{{--bg-color:#1a1714;--panel-bg:{panel_bg};--accent:{theme_color};--text-main:#f8fafc;--text-muted:#a8a29e;--border:{border};--btn-active:rgba(255,255,255,0.12);}}*{{box-sizing:border-box;margin:0;padding:0;font-family:'Outfit',-apple-system,BlinkMacSystemFont,sans-serif;-webkit-tap-highlight-color:transparent;}}"
 
@@ -25,7 +33,7 @@ def render_svg_placeholder(theme_color: str) -> str:
         f'<circle cx="250" cy="250" r="110" fill="none" stroke="{theme_color}" stroke-width="6" opacity="0.4"/>'
         f'<circle cx="250" cy="250" r="40" fill="{theme_color}" opacity="0.6"/>'
         f'<path d="M225 180v140a35 35 0 1 0 25 33.5V230l60-15v75a35 35 0 1 0 25 33.5V170l-110 25z" fill="#f8fafc" opacity="0.85"/>'
-        f'</svg>'
+        f"</svg>"
     )
 
 
@@ -35,32 +43,42 @@ def format_embed_line(tmpl: str, context: dict[str, Any], default_val: str = "")
         return default_val
     try:
         return tmpl.format(**context)
-    except Exception:
+    except KeyError, IndexError, ValueError, AttributeError:
+        # An owner-edited template with an unknown placeholder must not break the page.
         return default_val
 
 
-def render_player_page(
-    media_type: str,
-    title: str,
-    artist_name: str,
-    image_url: str,
-    stream_url: str,
-    api_url: str,
-    page_url: str,
-    site_name: str,
-    theme_color: str,
-    duration: int = 0,
-    autoplay: bool = False,
-    author_template: str = "{site_name}",
-    title_template: str = "{title}",
-    desc_template: str = "🎵 {media_type_label} by {artist}{duration_str}",
-    footer_template: str = "",
-    album_name: str = "",
-    year: int | str = "",
-    provider_name: str = "",
-    track_count: int | None = None,
-) -> str:
+@dataclass(frozen=True, slots=True)
+class PlayerPage:
+    """Everything the player page shows for one shared item."""
+
+    media_type: str
+    title: str
+    artist_name: str
+    image_url: str
+    stream_url: str
+    api_url: str
+    page_url: str
+    site_name: str
+    theme_color: str
+    duration: int = 0
+    autoplay: bool = False
+    author_template: str = "{site_name}"
+    title_template: str = "{title}"
+    desc_template: str = "🎵 {media_type_label} by {artist}{duration_str}"
+    footer_template: str = ""
+    album_name: str = ""
+    year: int | str = ""
+    provider_name: str = ""
+    track_count: int | None = None
+
+
+def render_player_page(page: PlayerPage) -> str:
     """Generate modern full-width Music Assistant styled player matching the official UI."""
+    media_type, title, artist_name, image_url = page.media_type, page.title, page.artist_name, page.image_url
+    stream_url, api_url, page_url = page.stream_url, page.api_url, page.page_url
+    site_name, theme_color, duration = page.site_name, page.theme_color, page.duration
+    track_count = page.track_count
     media_type_map = {
         "track": "Track",
         "album": "Album",
@@ -74,20 +92,22 @@ def render_player_page(
     context = {
         "title": title or "",
         "artist": artist_name or site_name or "",
-        "album": album_name or "",
+        "album": page.album_name,
         "site_name": site_name or "Music Assistant",
-        "provider": provider_name or "",
+        "provider": page.provider_name,
         "media_type": media_type or "track",
         "media_type_label": media_type_label,
         "duration": dur_formatted,
         "duration_str": dur_str,
-        "year": str(year) if year else "",
+        "year": str(page.year) if page.year else "",
     }
 
-    rendered_author = format_embed_line(author_template, context, site_name or "Music Assistant")
-    rendered_title = format_embed_line(title_template, context, title or f"{media_type_label} on {site_name}")
-    rendered_desc = format_embed_line(desc_template, context, f"🎵 {media_type_label} by {artist_name or site_name}{dur_str}")
-    rendered_footer = format_embed_line(footer_template, context, "").strip()
+    rendered_author = format_embed_line(page.author_template, context, site_name or "Music Assistant")
+    rendered_title = format_embed_line(page.title_template, context, title or f"{media_type_label} on {site_name}")
+    rendered_desc = format_embed_line(
+        page.desc_template, context, f"🎵 {media_type_label} by {artist_name or site_name}{dur_str}"
+    )
+    rendered_footer = format_embed_line(page.footer_template, context, "").strip()
     if rendered_footer:
         rendered_desc = f"{rendered_desc}\n{rendered_footer}"
 
@@ -155,16 +175,16 @@ def render_player_page(
     main_classes = "main-content single-item" if is_initially_single else "main-content"
     initial_count_label = str(track_count) if track_count is not None else ("1" if is_initially_single else "...")
 
-    return f"""<!DOCTYPE html><html lang="en"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no"><title>{escaped_title} - {escaped_site_name}</title><meta name="description" content="{escaped_desc}"><meta property="og:type" content="music.song"><meta property="og:site_name" content="{escaped_site_name}"><meta property="og:title" content="{escaped_title}"><meta property="og:description" content="{escaped_desc}"><meta property="og:image" content="{escaped_img}"><meta property="og:image:secure_url" content="{escaped_img}"><meta property="og:url" content="{page_url}"><meta property="music:musician" content="{escaped_artist}"><meta name="theme-color" content="{theme_color}"><meta name="twitter:card" content="summary_large_image"><meta name="twitter:title" content="{escaped_title}"><meta name="twitter:description" content="{escaped_desc}"><meta name="twitter:image" content="{escaped_img}">{COMMON_FONTS_ICONS}<style>{player_css}</style></head><body><div class="backdrop" id="backdrop"></div><div class="top-bar"><div class="brand"><i class="fa-solid fa-compact-disc fa-spin" style="--fa-animation-duration: 6s;"></i><span>{escaped_site_name}</span></div><span class="media-badge">{media_type.upper()}</span></div><div class="{main_classes}" id="mainContent"><div class="now-playing-panel"><div class="cover-container"><img src="{escaped_img}" alt="" class="cover-img" id="artImg"></div><div class="now-playing-meta"><div class="now-title" id="trackTitle">{escaped_title}</div><div class="now-artist" id="trackArtist">{escaped_artist}</div></div></div><div class="tracklist-panel" id="tracklistPanel"><div class="tracklist-header"><span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:calc(100% - 40px);">{header_label}</span><span id="trackCount">{initial_count_label}</span></div><div class="tracklist-scroll" id="trackList"></div></div></div><div class="player-bar"><div class="scrubber-row"><span class="time-txt" id="currentTime">0:00</span><div class="progress-bar-wrap" id="progressBarWrap"><div class="progress-bar-fill" id="progressBar"></div></div><span class="time-txt" id="duration">0:00</span></div><div class="controls-row"><div class="player-side"><div style="color:var(--text-muted);font-size:0.75rem;display:flex;align-items:center;gap:5px;"><i class="fa-solid fa-bolt" style="color:var(--accent);font-size:0.7rem;"></i><span>Powered by <a href="https://music-assistant.io" target="_blank" rel="noopener noreferrer" style="color:var(--text-muted);text-decoration:underline;transition:color 0.2s ease;" onmouseover="this.style.color='var(--text-main)'" onmouseout="this.style.color='var(--text-muted)'"><strong>Music Assistant</strong></a> and <a href="https://github.com/Bluscream/music-assistant-guest-player" target="_blank" rel="noopener noreferrer" style="color:var(--text-muted);text-decoration:underline;transition:color 0.2s ease;" onmouseover="this.style.color='var(--text-main)'" onmouseout="this.style.color='var(--text-muted)'"><strong>Guest Player</strong></a></span></div></div><div class="center-controls"><button class="btn-ctrl" id="shareBtn" title="Copy Track Link"><i class="fa-solid fa-share-nodes" id="shareIcon"></i></button><button class="btn-ctrl" id="prevBtn" title="Previous"><i class="fa-solid fa-backward-step"></i></button><button class="btn-ctrl btn-main-play" id="playBtn" title="Play/Pause"><i class="fa-solid fa-play" id="playIcon"></i></button><button class="btn-ctrl" id="nextBtn" title="Next"><i class="fa-solid fa-forward-step"></i></button><button class="btn-ctrl" id="loopBtn" title="Loop"><i class="fa-solid fa-repeat"></i></button></div><div class="volume-ctrl"><i class="fa-solid fa-volume-high" style="color:var(--text-muted);font-size:0.9rem;"></i><input type="range" class="vol-slider" id="volSlider" min="0" max="1" step="0.01" value="1"></div></div></div><audio id="audioElement" preload="auto"></audio><script>
+    return f"""<!DOCTYPE html><html lang="en"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no"><title>{escaped_title} - {escaped_site_name}</title><meta name="description" content="{escaped_desc}"><meta property="og:type" content="music.song"><meta property="og:site_name" content="{escaped_site_name}"><meta property="og:title" content="{escaped_title}"><meta property="og:description" content="{escaped_desc}"><meta property="og:image" content="{escaped_img}"><meta property="og:image:secure_url" content="{escaped_img}"><meta property="og:url" content="{html.escape(page_url)}"><meta property="music:musician" content="{escaped_artist}"><meta name="theme-color" content="{theme_color}"><meta name="twitter:card" content="summary_large_image"><meta name="twitter:title" content="{escaped_title}"><meta name="twitter:description" content="{escaped_desc}"><meta name="twitter:image" content="{escaped_img}">{COMMON_FONTS_ICONS}<style>{player_css}</style></head><body><div class="backdrop" id="backdrop"></div><div class="top-bar"><div class="brand"><i class="fa-solid fa-compact-disc fa-spin" style="--fa-animation-duration: 6s;"></i><span>{escaped_site_name}</span></div><span class="media-badge">{media_type.upper()}</span></div><div class="{main_classes}" id="mainContent"><div class="now-playing-panel"><div class="cover-container"><img src="{escaped_img}" alt="" class="cover-img" id="artImg"></div><div class="now-playing-meta"><div class="now-title" id="trackTitle">{escaped_title}</div><div class="now-artist" id="trackArtist">{escaped_artist}</div></div></div><div class="tracklist-panel" id="tracklistPanel"><div class="tracklist-header"><span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:calc(100% - 40px);">{header_label}</span><span id="trackCount">{initial_count_label}</span></div><div class="tracklist-scroll" id="trackList"></div></div></div><div class="player-bar"><div class="scrubber-row"><span class="time-txt" id="currentTime">0:00</span><div class="progress-bar-wrap" id="progressBarWrap"><div class="progress-bar-fill" id="progressBar"></div></div><span class="time-txt" id="duration">0:00</span></div><div class="controls-row"><div class="player-side"><div style="color:var(--text-muted);font-size:0.75rem;display:flex;align-items:center;gap:5px;"><i class="fa-solid fa-bolt" style="color:var(--accent);font-size:0.7rem;"></i><span>Powered by <a href="https://music-assistant.io" target="_blank" rel="noopener noreferrer" style="color:var(--text-muted);text-decoration:underline;transition:color 0.2s ease;" onmouseover="this.style.color='var(--text-main)'" onmouseout="this.style.color='var(--text-muted)'"><strong>Music Assistant</strong></a> and <a href="https://github.com/Bluscream/music-assistant-guest-player" target="_blank" rel="noopener noreferrer" style="color:var(--text-muted);text-decoration:underline;transition:color 0.2s ease;" onmouseover="this.style.color='var(--text-main)'" onmouseout="this.style.color='var(--text-muted)'"><strong>Guest Player</strong></a></span></div></div><div class="center-controls"><button class="btn-ctrl" id="shareBtn" title="Copy Track Link"><i class="fa-solid fa-share-nodes" id="shareIcon"></i></button><button class="btn-ctrl" id="prevBtn" title="Previous"><i class="fa-solid fa-backward-step"></i></button><button class="btn-ctrl btn-main-play" id="playBtn" title="Play/Pause"><i class="fa-solid fa-play" id="playIcon"></i></button><button class="btn-ctrl" id="nextBtn" title="Next"><i class="fa-solid fa-forward-step"></i></button><button class="btn-ctrl" id="loopBtn" title="Loop"><i class="fa-solid fa-repeat"></i></button></div><div class="volume-ctrl"><i class="fa-solid fa-volume-high" style="color:var(--text-muted);font-size:0.9rem;"></i><input type="range" class="vol-slider" id="volSlider" min="0" max="1" step="0.01" value="1"></div></div></div><audio id="audioElement" preload="auto"></audio><script>
 const audio=document.getElementById('audioElement'),playBtn=document.getElementById('playBtn'),playIcon=document.getElementById('playIcon'),prevBtn=document.getElementById('prevBtn'),nextBtn=document.getElementById('nextBtn'),loopBtn=document.getElementById('loopBtn'),volSlider=document.getElementById('volSlider'),progressBar=document.getElementById('progressBar'),progressContainer=document.getElementById('progressBarWrap'),currentTimeEl=document.getElementById('currentTime'),durationEl=document.getElementById('duration'),trackTitleEl=document.getElementById('trackTitle'),trackArtistEl=document.getElementById('trackArtist'),artImg=document.getElementById('artImg'),backdrop=document.getElementById('backdrop'),trackListEl=document.getElementById('trackList'),trackCountEl=document.getElementById('trackCount'),mainContentEl=document.getElementById('mainContent'),prevBtnEl=document.getElementById('prevBtn'),nextBtnEl=document.getElementById('nextBtn');
 let playlist=[],currentIndex=0,isLooping=false,seekOffset=0;
-const initialItem={{name:{json.dumps(title)},artist:{json.dumps(artist_name)},image:{json.dumps(image_url)},media_type:{json.dumps(media_type)},stream_url:{json.dumps(stream_url)}}};
+const initialItem={{name:{_js(title)},artist:{_js(artist_name)},image:{_js(image_url)},media_type:{_js(media_type)},stream_url:{_js(stream_url)}}};
 function formatTime(s){{if(!isFinite(s)||isNaN(s)||s<0)return'0:00';const m=Math.floor(s/60),sec=Math.floor(s%60);return`${{m}}:${{sec<10?'0':''}}${{sec}}`;}}
-const AUTO_PLAY={json.dumps(autoplay)};
+const AUTO_PLAY={_js(page.autoplay)};
 function isLiveStream(){{const t=playlist[currentIndex];return t&&t.media_type==='radio';}}
 function getTrackDuration(){{const t=playlist[currentIndex];if(t&&t.duration&&isFinite(t.duration)&&t.duration>0)return t.duration;if(audio.duration&&isFinite(audio.duration)&&audio.duration>0)return audio.duration;return 0;}}
 function getInitialTrackIndex(){{const h=window.location.hash.replace(/^#/,'').trim();if(!h)return 0;const n=parseInt(h,10);if(!isNaN(n)){{if(n>=1&&n<=playlist.length)return n-1;if(n>=0&&n<playlist.length)return n;}}const l=decodeURIComponent(h).toLowerCase(),idx=playlist.findIndex(t=>(t.id&&String(t.id).toLowerCase()===l)||(t.name&&t.name.toLowerCase()===l));return idx!==-1?idx:0;}}
-async function loadData(){{try{{const res=await fetch('{api_url}'),data=await res.json();if(data.tracks&&data.tracks.length>0){{playlist=data.tracks;}}else{{playlist=[initialItem];}}}}catch(e){{playlist=[initialItem];}}
+async function loadData(){{try{{const res=await fetch({_js(api_url)}),data=await res.json();if(data.tracks&&data.tracks.length>0){{playlist=data.tracks;}}else{{playlist=[initialItem];}}}}catch(e){{playlist=[initialItem];}}
 if(playlist.length<=1){{mainContentEl.classList.add('single-item');if(prevBtnEl)prevBtnEl.style.display='none';if(nextBtnEl)nextBtnEl.style.display='none';}}else{{mainContentEl.classList.remove('single-item');if(prevBtnEl)prevBtnEl.style.display='flex';if(nextBtnEl)nextBtnEl.style.display='flex';}}
 trackCountEl.textContent=`${{playlist.length}}`;renderTracklist();setTrack(getInitialTrackIndex(),AUTO_PLAY);}}
 window.addEventListener('hashchange',()=>{{const idx=getInitialTrackIndex();if(idx!==currentIndex)setTrack(idx,!audio.paused);}});
@@ -194,8 +214,6 @@ def render_not_found_page(
     theme_color: str,
     base_url: str,
     media_type: str = "item",
-    provider_id: str = "",
-    item_id: str = "",
 ) -> str:
     """Render styled 404 page for missing media items."""
     escaped_site_name = html.escape(site_name)
@@ -215,7 +233,7 @@ def render_not_found_page(
         ".btn-secondary{background:rgba(255,255,255,0.08);color:var(--text-main);border:1px solid var(--border);}"
         ".btn-secondary:hover{background:rgba(255,255,255,0.14);transform:translateY(-2px);}"
     )
-    return f"""<!DOCTYPE html><html lang="en"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no"><title>Media Not Found - {escaped_site_name}</title>{COMMON_FONTS_ICONS}<style>{page_css}</style></head><body><div class="backdrop"></div><div class="card"><div class="icon-wrap"><i class="fa-solid fa-compact-disc"></i></div><div class="title">Media Not Found</div><div class="desc">The requested {html.escape(media_type)} could not be found in the library. It may have been moved, renamed, or deleted.</div><div class="btn-group"><a href="{base_url}/s" class="btn btn-primary"><i class="fa-solid fa-link" style="margin-right:8px;"></i>Link Generator</a><a href="{base_url}/" class="btn btn-secondary"><i class="fa-solid fa-house" style="margin-right:8px;"></i>Home</a></div></div></body></html>"""
+    return f"""<!DOCTYPE html><html lang="en"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no"><title>Media Not Found - {escaped_site_name}</title>{COMMON_FONTS_ICONS}<style>{page_css}</style></head><body><div class="backdrop"></div><div class="card"><div class="icon-wrap"><i class="fa-solid fa-compact-disc"></i></div><div class="title">Media Not Found</div><div class="desc">The requested {html.escape(media_type)} could not be found in the library. It may have been moved, renamed, or deleted.</div><div class="btn-group"><a href="{html.escape(base_url)}/s" class="btn btn-primary"><i class="fa-solid fa-link" style="margin-right:8px;"></i>Link Generator</a><a href="{html.escape(base_url)}/" class="btn btn-secondary"><i class="fa-solid fa-house" style="margin-right:8px;"></i>Home</a></div></div></body></html>"""
 
 
 def render_link_generator_page(
@@ -235,7 +253,7 @@ def render_link_generator_page(
     )
 
     return f"""<!DOCTYPE html><html lang="en"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no"><title>Link Generator - {escaped_site_name}</title>{COMMON_FONTS}<style>{gen_css}</style></head><body><div class="backdrop"></div><input type="text" class="url-input" id="urlInput" placeholder="Paste Music Assistant URL to convert..." autocomplete="off" spellcheck="false" autofocus><script>
-const input=document.getElementById('urlInput'),BASE_URL='{base_url}'||window.location.origin;
+const input=document.getElementById('urlInput'),BASE_URL={_js(base_url)}||window.location.origin;
 let debounceTimer=null;
 async function resolveToServer(v){{
     try{{
