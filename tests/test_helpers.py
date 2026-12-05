@@ -107,7 +107,7 @@ def test_image_url_remote_path_passes_through() -> None:
 
 def test_image_url_local_path_goes_through_image_route() -> None:
     url = payload.image_url(track(images=(image("/music/a b.jpg", "filesystem_local--1"),)))
-    assert url == "/image_guest/filesystem_local--1//music/a%20b.jpg"
+    assert url == "/image_guest/filesystem_local--1/%2Fmusic%2Fa%20b.jpg"
 
 
 def test_image_url_uses_album_image() -> None:

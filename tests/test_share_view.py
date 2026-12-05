@@ -10,8 +10,8 @@ from aiohttp import web
 from aiohttp.test_utils import make_mocked_request
 from music_assistant_models.errors import MediaNotFoundError
 
-from guest_player import routes
-from tests.conftest import album, mapping, radio, track
+from guest_player import payload, routes
+from tests.conftest import album, image, mapping, radio, track
 
 if TYPE_CHECKING:
     from guest_player import GuestPlayerPlugin
@@ -116,6 +116,20 @@ async def test_image_str_thumbnail_is_encoded(plugin: GuestPlayerPlugin, mass: M
     mass.metadata.get_thumbnail.return_value = "data"
     response = await routes.handle_image_guest(plugin, make_mocked_request("GET", "/image_guest/ytm/x"))
     assert response.body == b"data"
+
+
+async def test_image_leading_slash_round_trips(plugin: GuestPlayerPlugin, mass: MagicMock) -> None:
+    """Regression: absolute image paths used to lose their leading slash."""
+    mass.metadata.get_thumbnail.return_value = b"jpeg"
+    url = payload.image_url(track(images=(image("/music/x/cover.jpg", "fs--abs"),)))
+    response = await routes.handle_image_guest(plugin, make_mocked_request("GET", url))
+    assert response.body == b"jpeg"
+    mass.metadata.get_thumbnail.assert_awaited_once_with(path="/music/x/cover.jpg", provider="fs--abs")
+
+
+async def test_image_missing_path_is_rejected(plugin: GuestPlayerPlugin) -> None:
+    response = await routes.handle_image_guest(plugin, make_mocked_request("GET", "/image_guest/ytm/"))
+    assert response.status == 400
 
 
 async def test_image_cache_evicts_oldest(plugin: GuestPlayerPlugin, mass: MagicMock) -> None:

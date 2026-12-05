@@ -89,12 +89,15 @@ def _item_path_parts(path: str) -> tuple[str, str, str] | None:
 
 async def handle_image_guest(plugin: GuestPlayerPlugin, request: web.Request) -> web.Response:
     """Serve image for guest player with in-memory caching."""
-    parts = [p for p in request.path.split("/") if p]
-    if len(parts) < MIN_IMAGE_PATH_PARTS:
+    # Use the raw (still percent-encoded) path: image paths are encoded as a
+    # single segment, so a leading "/" survives as "%2F" instead of being lost.
+    raw_path = request.raw_path.split("?", 1)[0]
+    parts = raw_path.lstrip("/").split("/", 2)
+    if len(parts) < MIN_IMAGE_PATH_PARTS or not parts[1] or not parts[2]:
         return web.Response(status=400, text="Invalid image path")
 
-    provider = parts[1]
-    path = urllib.parse.unquote("/".join(parts[2:]))
+    provider = urllib.parse.unquote(parts[1])
+    path = urllib.parse.unquote(parts[2])
     cache_key = (provider, path)
 
     if cache_key in _IMAGE_CACHE:

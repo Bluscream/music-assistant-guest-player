@@ -88,7 +88,8 @@ def image_url(item: MediaItem | ItemMapping) -> str:
         return PLACEHOLDER_IMAGE
     if img.path.startswith("http"):
         return img.path
-    return f"/image_guest/{img.provider}/{urllib.parse.quote(img.path)}"
+    provider = urllib.parse.quote(img.provider, safe="")
+    return f"/image_guest/{provider}/{urllib.parse.quote(img.path, safe='')}"
 
 
 def first_artist_name(artists: Sequence[Artist | ItemMapping]) -> str:

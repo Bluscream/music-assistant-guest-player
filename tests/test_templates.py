@@ -127,3 +127,18 @@ def test_svg_placeholder_uses_theme_color() -> None:
     svg = templates.render_svg_placeholder("#abcdef")
     assert svg.startswith("<svg")
     assert svg.count("#abcdef") == 2
+
+
+def test_tracklist_renders_names_as_text_not_html() -> None:
+    """Regression: track/artist names were interpolated into innerHTML (XSS)."""
+    html_out = page()
+    assert "row.innerHTML" not in html_out
+    assert "${t.name}" not in html_out
+    assert "el('span','track-row-title',t.name)" in html_out
+
+
+def test_site_name_is_a_js_string_not_html_in_script() -> None:
+    html_out = page(site_name="</script><b>x")
+    script = html_out.split("<script>", 1)[1]
+    assert "</script><b>" not in script.split("</script>", 1)[0]
+    assert "const siteName=" in script
