@@ -70,6 +70,38 @@ Once installed and enabled in **Settings ➔ Providers ➔ Guest Player**:
 
 ---
 
+## Development: tests and lint
+
+The gate is `ruff format --check`, `ruff check` (all rules), `mypy` (strict) and `pytest` with
+coverage, all configured in `pyproject.toml`. Tests run against Music Assistant **2.10.15**
+(Python 3.14) with a mocked server: no network and no running Music Assistant instance.
+
+Music Assistant is not published on PyPI, so install it from its git tag into a virtualenv. Its
+WebRTC dependency `aiolibdatachannel` needs a native build and is not used here, so it is left out:
+
+```bash
+uv venv -p 3.14 ~/.cache/ma-providers-venv
+git clone --depth 1 -b 2.10.15 https://github.com/music-assistant/server ~/.cache/ma-src
+python3 -c "import tomllib; d=tomllib.load(open('$HOME/.cache/ma-src/pyproject.toml','rb')); print('\n'.join(x for x in d['project']['dependencies'] if 'aiolibdatachannel' not in x))" > /tmp/ma-deps.txt
+uv pip install -p ~/.cache/ma-providers-venv/bin/python -r /tmp/ma-deps.txt -r requirements-dev.txt
+uv pip install -p ~/.cache/ma-providers-venv/bin/python --no-deps ~/.cache/ma-src
+```
+
+Then, from the repository root:
+
+```bash
+source ~/.cache/ma-providers-venv/bin/activate
+ruff format --check .
+ruff check .
+mypy
+pytest
+```
+
+`pre-commit install` runs the same checks on every commit (`.pre-commit-config.yaml`). The GitHub
+Actions workflow in `.github/workflows/test.yml` only runs on manual dispatch.
+
+---
+
 ## Support Disclaimer
 
 > [!NOTE]

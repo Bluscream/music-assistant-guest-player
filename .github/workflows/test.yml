@@ -1,0 +1,30 @@
+name: Tests
+
+on:
+  workflow_dispatch:
+  # Disabled: workflows do not run under this account; uncomment if you fork this repository.
+  # push:
+  #   branches: [main]
+  # pull_request:
+
+jobs:
+  gate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+        with:
+          python-version: "3.14"
+      - name: Fetch Music Assistant 2.10.15
+        run: git clone --depth 1 -b 2.10.15 https://github.com/music-assistant/server ma-src
+      - name: Install dependencies
+        run: |
+          uv venv
+          # aiolibdatachannel (WebRTC) needs a native build and is not imported by this plugin.
+          python3 -c "import tomllib; d=tomllib.load(open('ma-src/pyproject.toml','rb')); print('\n'.join(x for x in d['project']['dependencies'] if 'aiolibdatachannel' not in x))" > ma-deps.txt
+          uv pip install -r ma-deps.txt -r requirements-dev.txt
+          uv pip install --no-deps ./ma-src
+      - run: uv run --no-sync ruff format --check .
+      - run: uv run --no-sync ruff check .
+      - run: uv run --no-sync mypy
+      - run: uv run --no-sync pytest
