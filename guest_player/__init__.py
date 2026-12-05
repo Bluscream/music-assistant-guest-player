@@ -7,6 +7,7 @@ with rich Discord / OpenGraph embed cards and a modern web audio player with que
 
 from __future__ import annotations
 
+import asyncio
 from typing import TYPE_CHECKING, Any
 
 from aiohttp import web
@@ -110,20 +111,56 @@ class GuestPlayerPlugin(PluginProvider):
                     self.logger.debug("Playlist '%s' already populated (%d tracks), skipping startup sync.", playlist_name, len(existing))
                     return
 
-            # Collect all library track URIs
+            # Collect all library track URIs. Tracks whose scanned audio format has 0 channels
+            # (unreadable files) are skipped: Music Assistant's quality ranking divides by the
+            # channel count and fails the whole batch on them.
             uris = []
+            unreadable = []
             async for track in self.mass.music.tracks.iter_library_items():
+                if any(getattr(m.audio_format, "channels", 1) == 0 for m in track.provider_mappings):
+                    unreadable.append(track.name)
+                    continue
                 uris.append(track.uri)
+            if unreadable:
+                self.logger.warning(
+                    "Skipping %d library tracks with unreadable audio (0 channels), e.g. %s",
+                    len(unreadable), ", ".join(unreadable[:5]),
+                )
 
             self.logger.info("Syncing %d library tracks into '%s' playlist...", len(uris), playlist_name)
-            if uris:
-                # Add tracks in batches of 200
-                for i in range(0, len(uris), 200):
-                    batch = uris[i : i + 200]
-                    await self.mass.music.playlists.add_playlist_tracks(target_pl.item_id, batch)
-            self.logger.info("Successfully populated '%s' playlist with %d tracks.", playlist_name, len(uris))
+            failed_batches = 0
+            # Since Music Assistant 2.10 adding tracks runs as a background task; run the batches
+            # one after another and wait for each, so failures are seen instead of logged as success.
+            for i in range(0, len(uris), 200):
+                task = await self.mass.music.playlists.add_playlist_tracks(target_pl.item_id, uris[i : i + 200])
+                if not await self._wait_for_task(task):
+                    failed_batches += 1
+                    self.logger.warning(
+                        "Adding tracks %d-%d to '%s' failed: %s",
+                        i + 1, min(i + 200, len(uris)), playlist_name, getattr(task, "last_error", None),
+                    )
+            if failed_batches:
+                self.logger.warning("'%s' populated with %d failed batch(es).", playlist_name, failed_batches)
+            else:
+                self.logger.info("Successfully populated '%s' playlist with %d tracks.", playlist_name, len(uris))
         except Exception as e:
             self.logger.warning("Failed to create/populate '%s': %s", playlist_name, e)
+
+    @staticmethod
+    async def _wait_for_task(task: Any, timeout: float = 600) -> bool:
+        """Wait until a Music Assistant background task finishes; True unless it failed.
+
+        Older Music Assistant versions return None (the work is already done when the call returns).
+        """
+        if task is None or not hasattr(task, "status"):
+            return True
+        loop = asyncio.get_running_loop()
+        deadline = loop.time() + timeout
+        while str(task.status) in ("idle", "pending", "running"):
+            if loop.time() > deadline:
+                return False
+            await asyncio.sleep(0.5)
+        return str(task.status) not in ("failed", "cancelled")
 
     async def unload(self, is_removed: bool = False) -> None:
         """Handle unload/close of the provider."""
