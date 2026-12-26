@@ -136,7 +136,7 @@ async def album_entries(ctx: PayloadContext, provider_id: str, item_id: str) -> 
                 "provider": t_prov,
                 "name": t.name,
                 "artist": first_artist_name(t.artists) or first_artist_name(album.artists),
-                "duration": t.duration or 0,
+                "duration": whole_seconds(t.duration),
                 "image": image_url(t) if t.image else album_img,
                 "stream_url": ctx.stream_url("track", t_prov, t_id),
             }
@@ -216,13 +216,18 @@ async def playlist_entries(ctx: PayloadContext, provider_id: str, item_id: str) 
                 "provider": target_prov,
                 "name": t.name,
                 "artist": LIVE_RADIO_ARTIST if isinstance(t, Radio) else first_artist_name(t.artists),
-                "duration": 0 if is_radio else (t.duration or 0),
+                "duration": 0 if is_radio else whole_seconds(t.duration),
                 "media_type": prefix,
                 "image": image_url(t) if t.image else pl_img,
                 "stream_url": ctx.stream_url(prefix, target_prov, target_id),
             }
         )
     return entries
+
+
+def whole_seconds(duration: float | None) -> int:
+    """Round a duration: Music Assistant declares whole seconds but also stores measured fractions."""
+    return round(duration or 0)
 
 
 def _first_mapping_target(item: MediaItem, provider_id: str) -> tuple[str, str]:
@@ -240,7 +245,7 @@ def _single_entry(ctx: PayloadContext, item: Track | Radio, provider_id: str) ->
         "provider": prov,
         "name": item.name,
         "artist": LIVE_RADIO_ARTIST if isinstance(item, Radio) else first_artist_name(item.artists),
-        "duration": 0 if is_radio else (item.duration or 0),
+        "duration": 0 if is_radio else whole_seconds(item.duration),
         "image": image_url(item),
         "stream_url": ctx.stream_url("radio" if is_radio else "track", prov, item_ref),
     }

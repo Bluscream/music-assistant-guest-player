@@ -270,15 +270,15 @@ async function resolveToServer(v){{
 function convertUrl(v){{
     v=v.trim();
     if(!v)return'';
-    const h=v.match(/#\\/?(tracks|albums|playlists|artists|radios|track|album|playlist|artist|radio)\\/(.+)$/i);
-    if(h){{
-        let p=h[2].split('/'),t=h[1].toLowerCase().replace(/s$/,'');
-        return`${{BASE_URL}}/s/${{t}}/${{p[0]}}/${{p.slice(1).join('/')}}`;
-    }}
-    const m=v.match(/\\b(tracks|albums|playlists|artists|radios|track|album|playlist|artist|radio)\\/(.+)$/i);
-    if(m&&!v.includes('/s/')){{
-        let p=m[2].split('/'),t=m[1].toLowerCase().replace(/s$/,'');
-        return`${{BASE_URL}}/s/${{t}}/${{p[0]}}/${{p.slice(1).join('/')}}`;
+    const types='(track|album|playlist|artist|radio)s?';
+    const link=(type,provider,id)=>`${{BASE_URL}}/s/${{type.toLowerCase()}}/${{provider}}/${{id}}`;
+    const uri=v.match(new RegExp(`^(?!https?:)([\\\\w-]+)://${{types}}/(.+)$`,'i'));
+    if(uri)return link(uri[2],uri[1],encodeURIComponent(uri[3]));
+    // Web UI links carry a query such as "?album=", which is not part of the item id.
+    const path=v.match(new RegExp(`#/?${{types}}/([^?#]+)`,'i'))||(v.includes('/s/')?null:v.match(new RegExp(`\\\\b${{types}}/([^?#]+)`,'i')));
+    if(path){{
+        const p=path[2].replace(/\\/+$/,'').split('/');
+        return p.length>1?link(path[1],p[0],p.slice(1).join('/')):link(path[1],'library',p[0]);
     }}
     return v;
 }}

@@ -84,6 +84,18 @@ async def test_track_page_embeds(plugin: GuestPlayerPlugin, mass: MagicMock, con
     assert "main-content single-item" in text
 
 
+async def test_fractional_duration_and_query(plugin: GuestPlayerPlugin, mass: MagicMock) -> None:
+    """Music Assistant stores measured lengths as floats, and its links carry a query."""
+    item = track("vid", "ytm", "T", (mapping("vid", "ytm"),))
+    item.duration = 125.6  # type: ignore[assignment]
+    mass.music.tracks.get.return_value = item
+    response = await share(plugin, "/s/track/ytm/vid?album=")
+    assert response.status == 200
+    assert response.text is not None
+    assert "Track by Artist • 2:06" in response.text
+    mass.music.tracks.get.assert_awaited_once_with("vid", "ytm")
+
+
 async def test_album_page_uses_year_and_list_layout(
     plugin: GuestPlayerPlugin, mass: MagicMock, config_values: dict[str, object]
 ) -> None:

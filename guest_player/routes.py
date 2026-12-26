@@ -32,7 +32,7 @@ from .config import (
     get_bool,
     get_str,
 )
-from .payload import NON_STREAMING_PROVIDERS, PayloadContext, build_entries, first_artist_name, image_url
+from .payload import NON_STREAMING_PROVIDERS, PayloadContext, build_entries, first_artist_name, image_url, whole_seconds
 from .stream import stream_track_audio
 from .templates import (
     PlayerPage,
@@ -60,8 +60,9 @@ MIN_ITEM_PATH_PARTS = 4
 MIN_IMAGE_PATH_PARTS = 3
 
 _MEDIA_TYPES = "tracks|albums|playlists|artists|radios|track|album|playlist|artist|radio"
-_HASH_URL = re.compile(rf"#/?({_MEDIA_TYPES})/(\w+)/?(.+)?", re.IGNORECASE)
-_SHARE_URL = re.compile(rf"/s/({_MEDIA_TYPES})/([^/]+)/(.+)", re.IGNORECASE)
+# Both stop at a query or fragment: the web UI appends e.g. "?album=" to its links.
+_HASH_URL = re.compile(rf"#/?({_MEDIA_TYPES})/([^/?#]+)(?:/([^?#]+))?", re.IGNORECASE)
+_SHARE_URL = re.compile(rf"/s/({_MEDIA_TYPES})/([^/?#]+)/([^?#]+)", re.IGNORECASE)
 _MEDIA_URI = re.compile(r"(\w+)(?:--\w+)?://(track|album|playlist|artist|radio)/(.+)", re.IGNORECASE)
 
 _IMAGE_CACHE: dict[tuple[str, str], bytes] = {}
@@ -157,8 +158,8 @@ def parse_share_reference(raw_url: str) -> tuple[str, str, str] | None:
 
     # Web UI hash route, e.g. https://music.minopia.de/#/tracks/2429 or #/playlists/280
     if match_hash := _HASH_URL.search(raw):
-        p_id = match_hash.group(2)
-        i_id = match_hash.group(3) or ""
+        p_id = urllib.parse.unquote(match_hash.group(2))
+        i_id = urllib.parse.unquote(match_hash.group(3) or "")
         if not i_id:
             i_id, p_id = p_id, "library"
         return normalize_media_type(match_hash.group(1)), p_id, i_id
@@ -228,7 +229,7 @@ def _player_page(plugin: GuestPlayerPlugin, request: web.Request, ref: tuple[str
     artist_name = first_artist_name(item.artists) if isinstance(item, (Track, Album)) else ""
     album_name = item.album.name if isinstance(item, Track) and item.album else ""
     year = item.year if isinstance(item, Album) and item.year else ""
-    duration = item.duration if isinstance(item, (Track, Radio)) and item.duration else 0
+    duration = whole_seconds(item.duration) if isinstance(item, (Track, Radio)) else 0
     quoted_id = urllib.parse.quote(item_id)
     page = PlayerPage(
         media_type=media_type,
