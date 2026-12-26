@@ -87,7 +87,7 @@ async def test_track_page_embeds(plugin: GuestPlayerPlugin, mass: MagicMock, con
 async def test_fractional_duration_and_query(plugin: GuestPlayerPlugin, mass: MagicMock) -> None:
     """Music Assistant stores measured lengths as floats, and its links carry a query."""
     item = track("vid", "ytm", "T", (mapping("vid", "ytm"),))
-    item.duration = 125.6  # type: ignore[assignment]
+    item.duration = 125.6
     mass.music.tracks.get.return_value = item
     response = await share(plugin, "/s/track/ytm/vid?album=")
     assert response.status == 200

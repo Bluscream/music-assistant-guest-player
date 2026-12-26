@@ -1,7 +1,7 @@
 # Tooling configuration only: the provider is copied into Music Assistant's providers
 # directory, so there is no [project] table. The Python pin lives in ruff's target-version
 # and mypy's python_version; keep them in step with the Music Assistant release in use
-# (2.10.x runs on Python 3.14). Runtime requirements belong in guest_player/manifest.json.
+# (2.11.x runs on Python 3.14). Runtime requirements belong in guest_player/manifest.json.
 
 [tool.ruff]
 target-version = "py314"

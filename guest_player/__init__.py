@@ -14,6 +14,7 @@ from music_assistant.models.plugin import PluginProvider
 from music_assistant_models.enums import EventType, TaskStatus
 
 from .config import get_config_entries as get_config_entries
+from .payload import collect_tracks
 from .routes import (
     handle_api_info,
     handle_image_guest,
@@ -103,7 +104,9 @@ class GuestPlayerPlugin(PluginProvider):
                 )
             else:
                 # If playlist already contains tracks, skip re-populating on every restart
-                existing = [t async for t in self.mass.music.playlists.tracks(target_pl.item_id, target_pl.provider)]
+                existing = await collect_tracks(
+                    self.mass.music.playlists.tracks(target_pl.item_id, target_pl.provider)
+                )
                 if existing:
                     self.logger.debug(
                         "Playlist '%s' already populated (%d tracks), skipping startup sync.",

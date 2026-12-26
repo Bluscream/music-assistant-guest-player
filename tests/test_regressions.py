@@ -33,11 +33,11 @@ async def _gen(*items: object) -> AsyncIterator[object]:
         yield item
 
 
-def test_ma_210_tracks_methods_have_the_shapes_collect_tracks_handles() -> None:
-    """MA 2.10 turned albums/artists ``tracks()`` into coroutines while playlists still yield."""
+def test_ma_211_tracks_methods_have_the_shapes_collect_tracks_handles() -> None:
+    """MA 2.10 turned albums/artists ``tracks()`` into coroutines, MA 2.11 the playlists' one too."""
     assert inspect.iscoroutinefunction(AlbumsController.tracks)
     assert inspect.iscoroutinefunction(ArtistsController.tracks)
-    assert inspect.isasyncgenfunction(PlaylistController.tracks)
+    assert inspect.iscoroutinefunction(PlaylistController.tracks)
 
 
 async def test_album_tracks_returned_as_coroutine(plugin: GuestPlayerPlugin, mass: MagicMock) -> None:

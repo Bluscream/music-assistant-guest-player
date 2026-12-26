@@ -241,7 +241,7 @@ async def test_skips_unreadable_tracks(
 
 async def test_already_populated_is_left_alone(plugin: GuestPlayerPlugin, mass: MagicMock) -> None:
     mass.music.playlists.iter_library_items = gen_of(playlist(guest_player.ALL_TRACKS_PLAYLIST, "5"))
-    mass.music.playlists.tracks = gen_of(track())
+    mass.music.playlists.tracks = AsyncMock(return_value=[track()])
     tracks_iter = MagicMock()
     mass.music.tracks.iter_library_items = tracks_iter
     await plugin._ensure_all_tracks_playlist()
