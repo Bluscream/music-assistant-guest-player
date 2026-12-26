@@ -4,5 +4,14 @@
   "name": "Guest Player",
   "description": "Exposes modern standalone guest web player links for tracks, albums, and playlists with rich Discord Open Graph embeds.",
   "codeowners": ["bluscream"],
-  "requirements": []
+  "requirements": [],
+  "menu_actions": [
+    {
+      "id": "copy_public_link",
+      "label": "Copy public link",
+      "media_types": ["track", "album", "artist", "playlist", "radio"],
+      "scope": "library.read",
+      "icon": "mdi-link-variant"
+    }
+  ]
 }

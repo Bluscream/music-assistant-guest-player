@@ -36,6 +36,7 @@ from .payload import NON_STREAMING_PROVIDERS, PayloadContext, build_entries, fir
 from .stream import stream_track_audio
 from .templates import (
     PlayerPage,
+    render_copy_page,
     render_link_generator_page,
     render_not_found_page,
     render_player_page,
@@ -59,6 +60,10 @@ IMAGE_CACHE_EVICT = 50
 MIN_ITEM_PATH_PARTS = 4
 MIN_IMAGE_PATH_PARTS = 3
 
+COPY_PAGE_PREFIX = "/s/copy/"
+# Still percent-encoded, so an item id is always a single segment.
+_COPY_PATH = re.compile(rf"{COPY_PAGE_PREFIX}((?:track|album|playlist|artist|radio)/[^/?#]+/[^/?#]+)")
+
 _MEDIA_TYPES = "tracks|albums|playlists|artists|radios|track|album|playlist|artist|radio"
 # Both stop at a query or fragment: the web UI appends e.g. "?album=" to its links.
 _HASH_URL = re.compile(rf"#/?({_MEDIA_TYPES})/([^/?#]+)(?:/([^?#]+))?", re.IGNORECASE)
@@ -78,6 +83,13 @@ def get_request_base_url(plugin: GuestPlayerPlugin, request: web.Request) -> str
     proto = request.headers.get("X-Forwarded-Proto", request.scheme or "http")
     host = request.headers.get("X-Forwarded-Host", request.host)
     return f"{proto}://{host}".rstrip("/")
+
+
+def get_public_base_url(plugin: GuestPlayerPlugin) -> str:
+    """Return the base URL of public links where there is no incoming request to derive it from."""
+    configured = get_str(plugin.config, CONF_PUBLIC_BASE_URL, DEFAULT_PUBLIC_BASE_URL).strip()
+    webserver = plugin.mass.webserver
+    return (configured or webserver.external_url or webserver.base_url).rstrip("/")
 
 
 def _item_path_parts(path: str) -> tuple[str, str, str] | None:
@@ -150,6 +162,11 @@ def canonical_path(media_type: str, item: SharedItem) -> str | None:
     return f"/s/{media_type}/{pm.provider_instance}/{urllib.parse.quote(pm.item_id, safe='')}"
 
 
+def share_path(media_type: str, provider_id: str, item_id: str, item: SharedItem) -> str:
+    """Return the /s/ path of an item: the permanent one, or that of its own reference without one."""
+    return canonical_path(media_type, item) or f"/s/{media_type}/{provider_id}/{urllib.parse.quote(item_id, safe='')}"
+
+
 def parse_share_reference(raw_url: str) -> tuple[str, str, str] | None:
     """Parse a Music Assistant web UI URL, guest URL or media URI into (media type, provider, item id)."""
     raw = raw_url.strip()
@@ -185,8 +202,7 @@ async def resolve_canonical_url(plugin: GuestPlayerPlugin, raw_url: str, base_ur
         return None
     if not item:
         return None
-    path = canonical_path(m_type, item) or f"/s/{m_type}/{p_id}/{urllib.parse.quote(i_id, safe='')}"
-    return f"{base_url}{path}"
+    return f"{base_url}{share_path(m_type, p_id, i_id, item)}"
 
 
 async def resolve_media_item(
@@ -253,6 +269,19 @@ def _player_page(plugin: GuestPlayerPlugin, request: web.Request, ref: tuple[str
         track_count=1 if media_type in {"track", "radio"} else None,
     )
     return render_player_page(page)
+
+
+def handle_copy_page(plugin: GuestPlayerPlugin, request: web.Request) -> web.Response:
+    """Serve the page that copies the public link named by its own path, then closes itself."""
+    match = _COPY_PATH.fullmatch(request.raw_path.split("?", 1)[0])
+    if match is None:
+        return web.Response(status=404, text="Not Found")
+    html_text = render_copy_page(
+        site_name=get_str(plugin.config, CONF_SITE_NAME, DEFAULT_SITE_NAME),
+        theme_color=get_str(plugin.config, CONF_THEME_COLOR, DEFAULT_THEME_COLOR),
+        link=f"{get_request_base_url(plugin, request)}/s/{match[1]}",
+    )
+    return web.Response(text=html_text, content_type="text/html", headers={"Cache-Control": "no-store"})
 
 
 async def handle_share_view(plugin: GuestPlayerPlugin, request: web.Request) -> web.Response:

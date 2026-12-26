@@ -13,6 +13,7 @@ Generate beautiful, embeddable guest player links for any track, album, or playl
 - **Interactive Scrubber Seeking**: Seek to any timestamp across the entire track with real-time FFmpeg offset streaming.
 - **Queue Track Linking & Autoplay**: Link directly to specific playlist tracks (e.g. `#24`) with live URL address bar synchronization and optional autoplay on page load.
 - **Discord & Social Embeds**: Dynamic OpenGraph & Twitter card meta tags for rich playable embeds on Discord and social platforms.
+- **"Copy public link" in the Music Assistant app**: Every track, album, artist, playlist and radio station gets a **Guest Player ➔ Copy public link** menu entry (Music Assistant 2.11 or newer).
 - **Real-Time On-The-Fly Transcoding**: Direct MP3 (192kbps) stream pipeline powered by Music Assistant's audio engine.
 
 ---
@@ -57,6 +58,17 @@ Once installed and enabled in **Settings ➔ Providers ➔ Guest Player**:
 - **Track Links**: `https://<your-host>/s/track/<provider>/<id>` (e.g. `https://music.example.com/s/track/library/2424`)
 - **Playlist Links**: `https://<your-host>/s/playlist/<provider>/<id>` (e.g. `https://music.example.com/s/playlist/library/278#5`)
 - **Album Links**: `https://<your-host>/s/album/<provider>/<id>`
+
+### Copy public link
+
+The entry is declared in `guest_player/manifest.json` (`menu_actions`), so the app draws it itself and
+it disappears when the plugin is disabled. Music Assistant's menu actions can open a page but not
+write to the clipboard, so the entry opens `/s/copy/...`: press **Copy link** (or Enter) there and the
+page copies the link and closes. In Chromium it does so by itself once the site has the clipboard
+permission; other browsers always want the click.
+
+Set `Public Base URL` to an `https://` address: browsers only offer the clipboard API there. Left
+blank, the entry uses Music Assistant's external URL, or its base URL without one.
 
 ---
 
