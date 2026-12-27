@@ -27,7 +27,9 @@ LOGGER = logging.getLogger(__name__)
 
 LYRICS_PATH = "/api_guest/lyrics"
 
-LOOKUP_TIMEOUT = 40.0
+# Music Assistant sends LRCLIB one request per 30 seconds, so a lookup can wait for two others.
+# Cloudflare gives up after 100 seconds.
+LOOKUP_TIMEOUT = 80.0
 MAX_PARALLEL_LOOKUPS = 3
 MAX_PENDING_LOOKUPS = 12
 RETRY_AFTER_SECONDS = 10
