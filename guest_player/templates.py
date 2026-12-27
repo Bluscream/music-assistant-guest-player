@@ -236,68 +236,32 @@ def render_not_found_page(
     return f"""<!DOCTYPE html><html lang="en"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no"><title>Media Not Found - {escaped_site_name}</title>{COMMON_FONTS_ICONS}<style>{page_css}</style></head><body><div class="backdrop"></div><div class="card"><div class="icon-wrap"><i class="fa-solid fa-compact-disc"></i></div><div class="title">Media Not Found</div><div class="desc">The requested {html.escape(media_type)} could not be found in the library. It may have been moved, renamed, or deleted.</div><div class="btn-group"><a href="{html.escape(base_url)}/s" class="btn btn-primary"><i class="fa-solid fa-link" style="margin-right:8px;"></i>Link Generator</a><a href="{html.escape(base_url)}/" class="btn btn-secondary"><i class="fa-solid fa-house" style="margin-right:8px;"></i>Home</a></div></div></body></html>"""
 
 
-def render_copy_page(site_name: str, theme_color: str, link: str) -> str:
-    """Render the page a "Copy public link" menu entry opens: a button that copies the link and closes it.
-
-    Browsers only write to the clipboard after a click on the page itself, unless the user gave the
-    site the clipboard permission (Chromium); only then the link is copied without the button.
-    """
-    base_css = get_base_css(theme_color, panel_bg="rgba(28, 25, 23, 0.85)", border="rgba(255, 255, 255, 0.1)")
-    page_css = (
-        f"{base_css}"
-        "html,body{width:100%;height:100%;background:var(--bg-color);color:var(--text-main);}"
-        "body{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;padding:24px;}"
-        "input{width:100%;max-width:640px;padding:16px 20px;font-size:1rem;color:var(--text-main);background:var(--panel-bg);border:1px solid var(--border);border-radius:12px;}"
-        "button{padding:12px 24px;font-size:1rem;font-weight:600;color:#fff;background:var(--accent);border:none;border-radius:12px;cursor:pointer;}"
-    )
-    return f"""<!DOCTYPE html><html lang="en"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0"><meta name="robots" content="noindex"><title>Copy Public Link - {html.escape(site_name)}</title><style>{page_css}</style></head><body><p id="status" role="status">Press the button to copy the public link.</p><input id="link" aria-label="Public link" readonly value="{html.escape(link)}"><button id="copy" type="button" autofocus>Copy link</button><script>
-const link=document.getElementById('link'),status=document.getElementById('status');
-const CLOSE_DELAY_MS=700;
-async function writeLink(){{
-    // Only there on https; the old command covers a plain http address after a click.
-    if(navigator.clipboard)return navigator.clipboard.writeText(link.value);
-    link.select();
-    if(!document.execCommand('copy'))throw new Error('The copy command was refused.');
-}}
-async function copyLink(){{
-    try{{
-        await writeLink();
-        status.textContent='Public link copied.';
-        setTimeout(()=>window.close(),CLOSE_DELAY_MS);
-    }}catch(error){{
-        console.warn('Could not copy the public link',error);
-        status.textContent='The browser refused to copy the link. Copy it from the field above the button.';
-        link.select();
-    }}
-}}
-document.getElementById('copy').addEventListener('click',copyLink);
-async function mayCopyWithoutClick(){{
-    // In Chromium this permission covers writing without a click; other browsers do not know it.
-    try{{return (await navigator.permissions.query({{name:'clipboard-read'}})).state==='granted';}}
-    catch{{return false;}}
-}}
-mayCopyWithoutClick().then((may)=>{{if(may&&document.hasFocus())copyLink();}});
-</script></body></html>"""
-
-
 def render_link_generator_page(
     site_name: str,
     theme_color: str,
     base_url: str,
 ) -> str:
-    """Generate minimal link generator UI with only the input box."""
+    """Generate the link generator: an input box that converts what is pasted, and a copy button.
+
+    A public link in the URL fragment is filled in, which is how the "Copy public link" menu entry
+    uses the page. Browsers only write to the clipboard after a click, unless the user gave the site
+    the clipboard permission (Chromium); only then such a link is copied without one.
+    """
     escaped_site_name = html.escape(site_name)
     base_css = get_base_css(theme_color, panel_bg="rgba(28, 25, 23, 0.85)", border="rgba(255, 255, 255, 0.1)")
     gen_css = (
         f"{base_css}"
-        "html,body{width:100%;height:100%;background-color:var(--bg-color);color:var(--text-main);display:flex;align-items:center;justify-content:center;padding:24px;overflow:hidden;}"
+        "html,body{width:100%;height:100%;background-color:var(--bg-color);color:var(--text-main);display:flex;flex-direction:column;gap:16px;align-items:center;justify-content:center;padding:24px;overflow:hidden;}"
         f".backdrop{{position:fixed;inset:-20%;background:radial-gradient(circle at center,color-mix(in srgb,var(--accent) 25%,transparent) 0%,rgba(20,18,16,0.98) 70%);z-index:0;pointer-events:none;}}"
+        ".copy-btn{position:relative;z-index:1;padding:12px 28px;font:inherit;font-weight:600;color:#fff;background:var(--accent);border:none;border-radius:12px;cursor:pointer;}"
+        ".copy-btn:disabled{opacity:0.4;cursor:default;}"
+        ".copy-btn:focus-visible{outline:2px solid var(--text-main);outline-offset:3px;}"
         ".url-input{position:relative;z-index:1;width:100%;max-width:640px;background:rgba(28,25,23,0.85);backdrop-filter:blur(24px);-webkit-backdrop-filter:blur(24px);border:1px solid var(--border);border-radius:16px;padding:18px 24px;font-size:1.05rem;color:var(--text-main);box-shadow:0 20px 40px rgba(0,0,0,0.5);outline:none;transition:all 0.25s ease;}"
         ".url-input:focus{border-color:var(--accent);box-shadow:0 0 0 3px color-mix(in srgb,var(--accent) 25%,transparent),0 20px 40px rgba(0,0,0,0.6);}"
     )
 
-    return f"""<!DOCTYPE html><html lang="en"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no"><title>Link Generator - {escaped_site_name}</title>{COMMON_FONTS}<style>{gen_css}</style></head><body><div class="backdrop"></div><input type="text" class="url-input" id="urlInput" placeholder="Paste Music Assistant URL to convert..." autocomplete="off" spellcheck="false" autofocus><script>
-const input=document.getElementById('urlInput'),BASE_URL={_js(base_url)}||window.location.origin;
+    return f"""<!DOCTYPE html><html lang="en"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no"><title>Link Generator - {escaped_site_name}</title>{COMMON_FONTS}<style>{gen_css}</style></head><body><div class="backdrop"></div><input type="text" class="url-input" id="urlInput" placeholder="Paste Music Assistant URL to convert..." autocomplete="off" spellcheck="false" autofocus><button type="button" class="copy-btn" id="copyBtn" aria-live="polite" disabled>Copy link</button><script>
+const input=document.getElementById('urlInput'),copyBtn=document.getElementById('copyBtn'),COPY_LABEL=copyBtn.textContent,CLOSE_DELAY_MS=700,BASE_URL={_js(base_url)}||window.location.origin;
 let debounceTimer=null;
 async function resolveToServer(v){{
     try{{
@@ -307,6 +271,7 @@ async function resolveToServer(v){{
             if(data.canonical_url){{
                 input.value=data.canonical_url;
                 input.select();
+                refreshCopyButton();
             }}
         }}
     }}catch(e){{}}
@@ -332,6 +297,7 @@ function handleConvert(){{
         input.value=conv;
         input.select();
     }}
+    refreshCopyButton();
     clearTimeout(debounceTimer);
     if(input.value&&(input.value.includes('/library/')||input.value.includes('library://')||input.value.includes('#/'))){{
         debounceTimer=setTimeout(()=>resolveToServer(input.value),150);
@@ -339,4 +305,47 @@ function handleConvert(){{
 }}
 input.addEventListener('input',handleConvert);
 input.addEventListener('paste',()=>setTimeout(handleConvert,20));
+function refreshCopyButton(){{
+    copyBtn.disabled=!input.value.trim();
+    copyBtn.textContent=COPY_LABEL;
+}}
+async function writeLink(){{
+    // Only there on https; the old command covers a plain http address after a click.
+    if(navigator.clipboard)return navigator.clipboard.writeText(input.value);
+    input.select();
+    if(!document.execCommand('copy'))throw new Error('The copy command was refused.');
+}}
+async function copyLink(){{
+    try{{
+        await writeLink();
+        copyBtn.textContent='Copied';
+        if(openedWithLink)setTimeout(()=>window.close(),CLOSE_DELAY_MS);
+    }}catch(error){{
+        console.warn('Could not copy the link',error);
+        copyBtn.textContent='Press Ctrl+C to copy';
+        input.focus();
+        input.select();
+    }}
+}}
+copyBtn.addEventListener('click',copyLink);
+input.addEventListener('keydown',(e)=>{{if(e.key==='Enter'&&!copyBtn.disabled)copyLink();}});
+// Only our own links, so that nobody can hand out a page of ours that copies something else.
+function linkFromFragment(){{
+    try{{
+        const link=decodeURIComponent(window.location.hash.slice(1));
+        return link.startsWith(`${{BASE_URL}}/s/`)?link:'';
+    }}catch{{return '';}}
+}}
+async function mayCopyWithoutClick(){{
+    // In Chromium this permission covers writing without a click; other browsers do not know it.
+    try{{return (await navigator.permissions.query({{name:'clipboard-read'}})).state==='granted';}}
+    catch{{return false;}}
+}}
+const openedWithLink=linkFromFragment();
+if(openedWithLink){{
+    input.value=openedWithLink;
+    refreshCopyButton();
+    copyBtn.focus();
+    mayCopyWithoutClick().then((may)=>{{if(may&&document.hasFocus())copyLink();}});
+}}
 </script></body></html>"""

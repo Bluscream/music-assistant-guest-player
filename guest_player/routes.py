@@ -36,7 +36,6 @@ from .payload import NON_STREAMING_PROVIDERS, PayloadContext, build_entries, fir
 from .stream import stream_track_audio
 from .templates import (
     PlayerPage,
-    render_copy_page,
     render_link_generator_page,
     render_not_found_page,
     render_player_page,
@@ -59,10 +58,6 @@ IMAGE_CACHE_EVICT = 50
 # /<prefix>/<media_type>/<provider>/<item id...>: anything shorter is not an item path.
 MIN_ITEM_PATH_PARTS = 4
 MIN_IMAGE_PATH_PARTS = 3
-
-COPY_PAGE_PREFIX = "/s/copy/"
-# Still percent-encoded, so an item id is always a single segment.
-_COPY_PATH = re.compile(rf"{COPY_PAGE_PREFIX}((?:track|album|playlist|artist|radio)/[^/?#]+/[^/?#]+)")
 
 _MEDIA_TYPES = "tracks|albums|playlists|artists|radios|track|album|playlist|artist|radio"
 # Both stop at a query or fragment: the web UI appends e.g. "?album=" to its links.
@@ -269,19 +264,6 @@ def _player_page(plugin: GuestPlayerPlugin, request: web.Request, ref: tuple[str
         track_count=1 if media_type in {"track", "radio"} else None,
     )
     return render_player_page(page)
-
-
-def handle_copy_page(plugin: GuestPlayerPlugin, request: web.Request) -> web.Response:
-    """Serve the page that copies the public link named by its own path, then closes itself."""
-    match = _COPY_PATH.fullmatch(request.raw_path.split("?", 1)[0])
-    if match is None:
-        return web.Response(status=404, text="Not Found")
-    html_text = render_copy_page(
-        site_name=get_str(plugin.config, CONF_SITE_NAME, DEFAULT_SITE_NAME),
-        theme_color=get_str(plugin.config, CONF_THEME_COLOR, DEFAULT_THEME_COLOR),
-        link=f"{get_request_base_url(plugin, request)}/s/{match[1]}",
-    )
-    return web.Response(text=html_text, content_type="text/html", headers={"Cache-Control": "no-store"})
 
 
 async def handle_share_view(plugin: GuestPlayerPlugin, request: web.Request) -> web.Response:

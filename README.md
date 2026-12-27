@@ -63,9 +63,9 @@ Once installed and enabled in **Settings ➔ Providers ➔ Guest Player**:
 
 The entry is declared in `guest_player/manifest.json` (`menu_actions`), so the app draws it itself and
 it disappears when the plugin is disabled. Music Assistant's menu actions can open a page but not
-write to the clipboard, so the entry opens `/s/copy/...`: press **Copy link** (or Enter) there and the
-page copies the link and closes. In Chromium it does so by itself once the site has the clipboard
-permission; other browsers always want the click.
+write to the clipboard, so the entry opens the link generator (`/s`) with the link filled in: press
+**Copy link** (or Enter) there and the page copies it and closes. In Chromium it does so by itself
+once the site has the clipboard permission; other browsers always want the click.
 
 Set `Public Base URL` to an `https://` address: browsers only offer the clipboard API there. Left
 blank, the entry uses Music Assistant's external URL, or its base URL without one.

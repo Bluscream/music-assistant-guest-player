@@ -7,6 +7,7 @@ with rich Discord / OpenGraph embed cards and a modern web audio player with que
 from __future__ import annotations
 
 import asyncio
+import urllib.parse
 from typing import TYPE_CHECKING
 
 from aiohttp import web
@@ -19,10 +20,8 @@ from music_assistant_models.errors import MediaNotFoundError
 from .config import get_config_entries as get_config_entries
 from .payload import collect_tracks
 from .routes import (
-    COPY_PAGE_PREFIX,
     get_public_base_url,
     handle_api_info,
-    handle_copy_page,
     handle_image_guest,
     handle_share_view,
     handle_stream_audio,
@@ -85,17 +84,15 @@ class GuestPlayerPlugin(PluginProvider):
             return await handle_api_info(self, request)
         if path.startswith("/image_guest/"):
             return await handle_image_guest(self, request)
-        if path.startswith(COPY_PAGE_PREFIX):
-            return handle_copy_page(self, request)
         if path == "/s" or path.startswith("/s/"):
             return await handle_share_view(self, request)
         return web.Response(status=404, text="Not Found")
 
     async def handle_menu_action(self, action_id: str, uri: str, player_id: str | None) -> ConfigActionResult | None:
-        """Run the plugin's item menu entry: hand the app the page that copies the item's public link.
+        """Run the plugin's item menu entry: open the link generator with the item's public link.
 
         Music Assistant's action result can show a message or open a URL, but has no field for text
-        to copy, so the copying is done by a small page of the plugin.
+        to copy, so the copying is done by the button on the link generator page.
         """
         if action_id != ACTION_COPY_PUBLIC_LINK:
             return await super().handle_menu_action(action_id, uri, player_id)
@@ -104,11 +101,11 @@ class GuestPlayerPlugin(PluginProvider):
         if item is None:
             msg = f"There is no public page for {uri}."
             raise MediaNotFoundError(msg)
-        path = share_path(media_type.value, provider_id, item_id, item)
         base_url = get_public_base_url(self)
+        link = f"{base_url}{share_path(media_type.value, provider_id, item_id, item)}"
         return ConfigActionResult(
-            message=f"Public link: {base_url}{path}",
-            open_url=f"{base_url}{COPY_PAGE_PREFIX}{path.removeprefix('/s/')}",
+            message=f"Public link: {link}",
+            open_url=f"{base_url}/s#{urllib.parse.quote(link, safe='')}",
         )
 
     async def loaded_in_mass(self) -> None:
