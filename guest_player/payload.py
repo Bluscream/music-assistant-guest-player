@@ -101,6 +101,7 @@ async def collect_tracks[T](res: Awaitable[Iterable[T]] | AsyncIterable[T] | Ite
     """Collect tracks whether a controller returned a coroutine, an async generator or a plain iterable.
 
     Music Assistant changed several ``tracks()`` methods between these shapes across releases.
+    Since 2.11 they return only the first 500 items unless called with ``limit=0``.
     """
     if inspect.isawaitable(res):
         res = await res
@@ -119,7 +120,7 @@ async def album_entries(ctx: PayloadContext, provider_id: str, item_id: str) -> 
     """Build the queue for an album: its tracks that an active provider can stream."""
     music = ctx.plugin.mass.music
     album = await music.albums.get(item_id, provider_id)
-    tracks = await collect_tracks(music.albums.tracks(item_id, provider_id))
+    tracks = await collect_tracks(music.albums.tracks(item_id, provider_id, limit=0))
     album_img = image_url(album)
     entries: list[TrackEntry] = []
     for t in tracks:
@@ -194,7 +195,7 @@ async def playlist_entries(ctx: PayloadContext, provider_id: str, item_id: str) 
     """Build the queue for a playlist, which can hold tracks and radio stations; unplayable ones are skipped."""
     music = ctx.plugin.mass.music
     playlist = await music.playlists.get(item_id, provider_id)
-    tracks = await collect_tracks(music.playlists.tracks(item_id, provider_id))
+    tracks = await collect_tracks(music.playlists.tracks(item_id, provider_id, limit=0))
     pl_img = image_url(playlist)
     entries: list[TrackEntry] = []
     for t in tracks:
@@ -253,7 +254,7 @@ def _single_entry(ctx: PayloadContext, item: Track | Radio, provider_id: str) ->
 
 async def artist_entries(ctx: PayloadContext, provider_id: str, item_id: str) -> list[TrackEntry]:
     """Build the queue for an artist: all of their tracks."""
-    tracks = await collect_tracks(ctx.plugin.mass.music.artists.tracks(item_id, provider_id))
+    tracks = await collect_tracks(ctx.plugin.mass.music.artists.tracks(item_id, provider_id, limit=0))
     return [_single_entry(ctx, t, provider_id) for t in tracks]
 
 
