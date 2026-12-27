@@ -70,6 +70,7 @@ def text_of(response: web.StreamResponse) -> str | None:
 async def test_direct_provider_stream(mass: MagicMock, ffmpeg: MagicMock) -> None:
     prov = music_provider("ytm")
     sd = details()
+    sd.allow_seek = sd.can_seek = False
     prov.get_stream_details.return_value = sd
     registry(mass, prov)
     response = await run(mass, "ytm", "vid", "/x?offset=12.5")
@@ -79,7 +80,7 @@ async def test_direct_provider_stream(mass: MagicMock, ffmpeg: MagicMock) -> Non
     prov.get_stream_details.assert_awaited_once_with("vid", MediaType.TRACK)
     mass.streams.audio.get_media_stream.assert_called_once_with(sd, stream.PCM_FORMAT, seek_position=12)
     assert sd.allow_seek is True
-    assert sd.can_seek is True
+    assert sd.can_seek is False, "claiming the provider seeks itself makes the stream start at 0"
     assert sd.duration == 200
     assert ffmpeg.call_args.kwargs["output_format"] == stream.MP3_FORMAT
 

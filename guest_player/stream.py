@@ -146,8 +146,8 @@ async def stream_track_audio(  # noqa: PLR0913  mirrors the route's parsed path 
 
         offset = parse_offset(request.query.get("offset"))
         # Seeking is done by restarting the stream at an offset, so allow it even where the provider does not.
+        # can_seek stays as the provider set it: when it is False, Music Assistant skips to the offset itself.
         stream_details.allow_seek = True
-        stream_details.can_seek = True
         if not stream_details.duration:
             stream_details.duration = max(offset + FALLBACK_DURATION, FALLBACK_DURATION)
 
