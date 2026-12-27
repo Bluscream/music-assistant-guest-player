@@ -10,7 +10,7 @@ Generate beautiful, embeddable guest player links for any track, album, or playl
 
 - **Zero-Authentication Guest Playback**: Share direct playback links (`/s/<track|album|playlist>/<provider>/<id>`) with friends without exposing internal admin credentials.
 - **Modern Full-Width Interface**: Dual-panel design with album artwork stage, dynamic blurred backdrop, scrollable queue/tracklist, volume controls, and transport controls.
-- **Synced Lyrics (optional)**: Lyrics over the blurred cover art that follow the music; click a line to jump to it. Off by default.
+- **Synced Lyrics (optional)**: Lyrics over the cover art that follow the music; click a line to jump to it. Off by default.
 - **Interactive Scrubber Seeking**: Seek to any timestamp across the entire track with real-time FFmpeg offset streaming.
 - **Queue Track Linking & Autoplay**: Link directly to specific playlist tracks (e.g. `#24`) with live URL address bar synchronization and optional autoplay on page load.
 - **Discord & Social Embeds**: Dynamic OpenGraph & Twitter card meta tags for rich playable embeds on Discord and social platforms.

@@ -7,33 +7,40 @@ Plain strings, not f-strings: the braces are literal. The script uses the player
 from __future__ import annotations
 
 LYRICS_CSS = (
-    ".cover-container{position:relative;}"
+    # The lyrics reach beyond the cover, which therefore cannot clip its content any more.
+    ".cover-container{position:relative;overflow:visible;}"
+    ".cover-img{border-radius:inherit;display:block;}"
     ".lyrics[hidden],.btn-ctrl[hidden]{display:none;}"
-    ".lyrics{position:absolute;inset:0;overflow:hidden;animation:lyrics-in 0.35s ease;}"
+    ".lyrics{position:absolute;z-index:1;inset:-52px auto;left:50%;transform:translateX(-50%);width:min(720px,94vw);animation:lyrics-in 0.35s ease;}"
+    ".main-content:not(.single-item) .lyrics{width:min(600px,46vw);}"
+    # Room for the part of the lyrics that hangs below the cover.
+    ".main-content.lyrics-open .cover-container{margin-bottom:60px;}"
     "@keyframes lyrics-in{from{opacity:0;}}"
-    ".lyrics-bg{position:absolute;inset:-12%;background-size:cover;background-position:center;filter:blur(22px) brightness(0.38) saturate(1.3);}"
-    ".lyrics-scroll{position:absolute;inset:0;overflow-y:auto;overscroll-behavior:contain;scrollbar-width:none;padding:0 22px;text-align:left;-webkit-mask-image:linear-gradient(transparent,#000 18%,#000 82%,transparent);mask-image:linear-gradient(transparent,#000 18%,#000 82%,transparent);}"
+    ".lyrics-scroll{position:absolute;inset:0;overflow-y:auto;overscroll-behavior:contain;scrollbar-width:none;padding:0 28px;text-align:center;-webkit-mask-image:linear-gradient(transparent,#000 16%,#000 84%,transparent);mask-image:linear-gradient(transparent,#000 16%,#000 84%,transparent);}"
     ".lyrics-scroll::-webkit-scrollbar{display:none;}"
     ".lyrics-scroll:focus-visible{outline:none;box-shadow:inset 0 0 0 2px var(--accent);}"
     # The spacers let the first and the last line reach the middle.
-    ".lyrics-synced::before,.lyrics-synced::after{content:'';display:block;height:45%;}"
-    ".lyric-line{display:block;width:100%;padding:7px 0;background:none;border:none;color:#fff;font-size:1.3rem;font-weight:700;line-height:1.3;text-align:start;cursor:pointer;opacity:0.62;transform-origin:left center;transition:opacity 0.25s ease,transform 0.25s ease;overflow-wrap:anywhere;text-shadow:0 1px 6px rgba(0,0,0,0.5);}"
-    ".lyric-line:hover{opacity:0.85;}"
-    ".lyric-line:focus-visible{outline:2px solid var(--accent);outline-offset:-2px;border-radius:8px;}"
-    ".lyric-line.active{opacity:1;transform:scale(1.04);}"
+    ".lyrics-synced::before,.lyrics-synced::after{content:'';display:block;height:46%;}"
+    # Lines must not form stacking contexts (no opacity or transform): only then do all the shadows,
+    # which have a negative z-index, stay below the text of the neighbouring lines.
+    ".lyric-line{position:relative;display:block;width:fit-content;max-width:100%;margin:0 auto 24px;padding:4px 6px;background:none;border:none;color:rgba(255,255,255,0.74);font-size:1.35rem;font-weight:700;line-height:1.3;text-align:center;cursor:pointer;transition:color 0.25s ease;overflow-wrap:anywhere;text-shadow:0 1px 4px rgba(0,0,0,0.8);}"
+    ".lyric-line::before,.lyrics-plain::before{content:'';position:absolute;z-index:-1;inset:-1px -12px;border-radius:16px;background:rgba(8,7,6,0.7);filter:blur(7px);transition:background 0.25s ease;pointer-events:none;}"
+    ".lyric-line:hover,.lyric-line.active{color:#fff;}"
+    ".lyric-line.active::before{background:rgba(8,7,6,0.9);}"
+    ".lyrics-plain::before{background:rgba(8,7,6,0.58);}"
+    ".lyric-line:focus-visible{outline:2px solid var(--accent);outline-offset:2px;border-radius:10px;}"
     ".lyric-pause{letter-spacing:6px;}"
     ".lyric-pause.active{animation:lyric-pulse 1.6s ease-in-out infinite;}"
-    "@keyframes lyric-pulse{50%{opacity:0.45;}}"
-    ".lyrics-plain{padding:48px 0;white-space:pre-line;font-size:1.05rem;font-weight:500;line-height:1.55;color:#fff;text-shadow:0 1px 6px rgba(0,0,0,0.5);overflow-wrap:anywhere;}"
+    "@keyframes lyric-pulse{50%{color:rgba(255,255,255,0.45);}}"
+    ".lyrics-plain{position:relative;width:fit-content;max-width:100%;margin:72px auto;padding:10px;white-space:pre-line;font-size:1.05rem;font-weight:500;line-height:1.55;color:#fff;overflow-wrap:anywhere;}"
     ".lyrics-note{display:block;margin-bottom:12px;font-size:0.8rem;color:#d6d3d1;}"
     ".btn-ctrl[aria-pressed='true']{color:var(--accent);}"
-    "@media(max-width:900px){.main-content.lyrics-open .cover-container{width:min(92vw,50vh);flex-shrink:0;}.lyric-line{font-size:1.2rem;}}"
-    "@media(prefers-reduced-motion:reduce){.lyrics,.lyric-line,.lyric-pause.active{animation:none;transition:none;}}"
+    "@media(max-width:900px){.main-content.lyrics-open{overflow-x:hidden;padding-top:52px;}.main-content .lyrics,.main-content:not(.single-item) .lyrics{width:96vw;}.lyrics-scroll{padding:0 20px;}.lyric-line{font-size:1.2rem;}.main-content.single-item .cover-container{width:min(74vw,40vh);}}"
+    "@media(prefers-reduced-motion:reduce){.lyrics,.lyric-line,.lyric-line::before,.lyric-pause.active{animation:none;transition:none;}}"
 )
 
 LYRICS_PANEL = (
     '<div class="lyrics" id="lyrics" role="region" aria-label="Lyrics" hidden>'
-    '<div class="lyrics-bg" id="lyricsBg"></div>'
     '<div class="lyrics-scroll" id="lyricsScroll" tabindex="0"></div></div>'
 )
 
@@ -45,7 +52,7 @@ LYRICS_BUTTON = (
 LYRICS_JS = """
 const lyricsView=(()=>{
 const PREF_KEY='guest_player_lyrics',FETCH_DELAY_MS=300,MANUAL_SCROLL_PAUSE_MS=4000,MAX_CACHED=100;
-const panel=document.getElementById('lyrics'),scroller=document.getElementById('lyricsScroll'),bg=document.getElementById('lyricsBg'),btn=document.getElementById('lyricsBtn');
+const panel=document.getElementById('lyrics'),scroller=document.getElementById('lyricsScroll'),btn=document.getElementById('lyricsBtn');
 const reducedMotion=window.matchMedia('(prefers-reduced-motion: reduce)'),cache=new Map();
 let key='',times=[],lines=[],active=-1,open=false,frame=0,timer=0,request=null,followAgainAt=0;
 function readPref(){try{return localStorage.getItem(PREF_KEY);}catch{return null;}}
@@ -110,8 +117,7 @@ async function fetchLyrics(track,trackKey){
         if(trackKey===key)show(data);
     }catch(error){if(error.name!=='AbortError')console.warn('Could not load the lyrics',error);}
 }
-function load(track,image){
-    bg.style.backgroundImage=`url(${JSON.stringify(image)})`;
+function load(track){
     const nextKey=track.provider&&track.id&&track.media_type!=='radio'?`${track.provider}\\n${track.id}`:'';
     // Seeking and looping restart the same track.
     if(nextKey&&nextKey===key){followAgainAt=0;if(open)update(true);return;}
