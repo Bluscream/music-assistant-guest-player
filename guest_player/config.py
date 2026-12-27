@@ -16,6 +16,7 @@ CONF_SITE_NAME = "site_name"
 CONF_THEME_COLOR = "theme_color"
 CONF_CACHE_BYPASS = "cache_bypass"
 CONF_AUTOPLAY = "autoplay"
+CONF_SHOW_LYRICS = "show_lyrics"
 CONF_EMBED_AUTHOR_TEMPLATE = "embed_author_template"
 CONF_EMBED_TITLE_TEMPLATE = "embed_title_template"
 CONF_EMBED_DESC_TEMPLATE = "embed_desc_template"
@@ -26,6 +27,7 @@ DEFAULT_SITE_NAME = "Music Assistant"
 DEFAULT_THEME_COLOR = "#3080ff"
 DEFAULT_CACHE_BYPASS = True
 DEFAULT_AUTOPLAY = False
+DEFAULT_SHOW_LYRICS = False
 DEFAULT_EMBED_AUTHOR_TEMPLATE = "{site_name}"
 DEFAULT_EMBED_TITLE_TEMPLATE = "{title}"
 DEFAULT_EMBED_DESC_TEMPLATE = "🎵 {media_type_label} by {artist}{duration_str}"
@@ -82,6 +84,14 @@ async def get_config_entries(
             label="Autoplay on Page Load",
             default_value=DEFAULT_AUTOPLAY,
             description="Automatically begin audio playback as soon as the web player loads (subject to browser autoplay policies).",
+            required=False,
+        ),
+        ConfigEntry(
+            key=CONF_SHOW_LYRICS,
+            type=ConfigEntryType.BOOLEAN,
+            label="Show Lyrics",
+            default_value=DEFAULT_SHOW_LYRICS,
+            description="Shows a track's lyrics over the cover art, following the music when they are time-synced. Lyrics come from the lyrics providers set up in Music Assistant. The player page is public and lyrics are usually copyrighted, so this is off by default.",
             required=False,
         ),
         ConfigEntry(

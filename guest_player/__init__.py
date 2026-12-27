@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import asyncio
 import urllib.parse
+from functools import cached_property
 from typing import TYPE_CHECKING
 
 from aiohttp import web
@@ -18,6 +19,7 @@ from music_assistant_models.enums import EventType, TaskStatus
 from music_assistant_models.errors import MediaNotFoundError
 
 from .config import get_config_entries as get_config_entries
+from .lyrics import LyricsService
 from .payload import collect_tracks
 from .routes import (
     get_public_base_url,
@@ -74,6 +76,11 @@ class GuestPlayerPlugin(PluginProvider):
     ) -> tuple[ConfigEntry, ...]:
         """Return Config entries to configure this provider instance."""
         return await get_config_entries(self.mass, self.instance_id, action=action, values=values)
+
+    @cached_property
+    def lyrics(self) -> LyricsService:
+        """The lyrics lookups shared by all visitors."""
+        return LyricsService(self.mass)
 
     async def _dispatch(self, request: web.Request) -> web.Response | web.StreamResponse:
         """Route a guest request to its handler."""
@@ -229,4 +236,5 @@ class GuestPlayerPlugin(PluginProvider):
         if self._populate_task is not None and not self._populate_task.done():
             self._populate_task.cancel()
         self._populate_task = None
+        self.lyrics.close()
         self.logger.info("Guest Player routes unregistered (removed=%s).", is_removed)

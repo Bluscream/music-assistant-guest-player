@@ -5,6 +5,7 @@ from __future__ import annotations
 import pytest
 
 from guest_player import templates
+from guest_player.lyrics_view import LYRICS_JS
 from guest_player.templates import PlayerPage
 
 
@@ -142,3 +143,26 @@ def test_site_name_is_a_js_string_not_html_in_script() -> None:
     script = html_out.split("<script>", 1)[1]
     assert "</script><b>" not in script.split("</script>", 1)[0]
     assert "const siteName=" in script
+
+
+def test_lyrics_are_only_in_the_page_when_enabled() -> None:
+    off, on = page(), page(lyrics=True)
+    for marker in ('id="lyrics"', 'id="lyricsBtn"', "lyricsView", ".lyric-line"):
+        assert marker not in off
+        assert marker in on
+    assert on.index("const lyricsView=") < on.index("\nloadData();")
+
+
+def test_lyrics_script_never_writes_html() -> None:
+    assert "innerHTML" not in LYRICS_JS
+    assert "insertAdjacentHTML" not in LYRICS_JS
+
+
+def test_seek_offset_matches_the_whole_second_the_stream_starts_at() -> None:
+    html = page()
+    assert "offset=Math.floor(offset);" in html
+    assert html.index("offset=Math.floor(offset);") < html.index("seekOffset=offset;")
+
+
+def test_pages_can_be_zoomed() -> None:
+    assert "user-scalable" not in page()

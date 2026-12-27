@@ -10,6 +10,7 @@ Generate beautiful, embeddable guest player links for any track, album, or playl
 
 - **Zero-Authentication Guest Playback**: Share direct playback links (`/s/<track|album|playlist>/<provider>/<id>`) with friends without exposing internal admin credentials.
 - **Modern Full-Width Interface**: Dual-panel design with album artwork stage, dynamic blurred backdrop, scrollable queue/tracklist, volume controls, and transport controls.
+- **Synced Lyrics (optional)**: Lyrics over the blurred cover art that follow the music; click a line to jump to it. Off by default.
 - **Interactive Scrubber Seeking**: Seek to any timestamp across the entire track with real-time FFmpeg offset streaming.
 - **Queue Track Linking & Autoplay**: Link directly to specific playlist tracks (e.g. `#24`) with live URL address bar synchronization and optional autoplay on page load.
 - **Discord & Social Embeds**: Dynamic OpenGraph & Twitter card meta tags for rich playable embeds on Discord and social platforms.
@@ -79,6 +80,16 @@ blank, the entry uses Music Assistant's external URL, or its base URL without on
 | `Public Base URL` | `https://m.minopia.de` | The public URL where your player is reached. Used for OpenGraph / Discord embed links. |
 | `Site / Service Name` | `Music Assistant` | Brand name displayed in header, page titles, and embeds. |
 | `Theme Accent Color` | `#FF3366` | Custom hex accent color for playback controls, active tracks, and progress bars. |
+| `Show Lyrics` | off | Shows lyrics over the cover art. See below. |
+
+### Lyrics
+
+Lyrics come from the lyrics providers set up in Music Assistant (e.g. LRCLIB). Time-synced lyrics open
+by themselves and follow the music; plain ones wait behind the lyrics button. Without any, the button
+stays hidden. Results are cached (24 hours, or 30 minutes when nothing was found), and only a few
+lookups run at a time, because the page is public.
+
+Lyrics are usually copyrighted and the player page needs no login, so the setting is off by default.
 
 ---
 

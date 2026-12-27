@@ -204,6 +204,7 @@ async def test_config_entries(mass: MagicMock) -> None:
         config.CONF_THEME_COLOR,
         config.CONF_CACHE_BYPASS,
         config.CONF_AUTOPLAY,
+        config.CONF_SHOW_LYRICS,
         config.CONF_EMBED_AUTHOR_TEMPLATE,
         config.CONF_EMBED_TITLE_TEMPLATE,
         config.CONF_EMBED_DESC_TEMPLATE,

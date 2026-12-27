@@ -32,6 +32,7 @@ from .config import (
     get_bool,
     get_str,
 )
+from .lyrics import LYRICS_PATH, handle_lyrics, lyrics_enabled
 from .payload import NON_STREAMING_PROVIDERS, PayloadContext, build_entries, first_artist_name, image_url, whole_seconds
 from .stream import stream_track_audio
 from .templates import (
@@ -262,6 +263,7 @@ def _player_page(plugin: GuestPlayerPlugin, request: web.Request, ref: tuple[str
         year=year,
         provider_name=provider_id,
         track_count=1 if media_type in {"track", "radio"} else None,
+        lyrics=lyrics_enabled(plugin),
     )
     return render_player_page(page)
 
@@ -314,6 +316,9 @@ async def handle_api_info(plugin: GuestPlayerPlugin, request: web.Request) -> we
         base_url = get_request_base_url(plugin, request)
         canonical = await resolve_canonical_url(plugin, raw_url, base_url)
         return web.json_response({"canonical_url": canonical}, headers=CORS_HEADERS)
+
+    if request.path.rstrip("/") == LYRICS_PATH:
+        return await handle_lyrics(plugin, request)
 
     ref = _item_path_parts(request.path)
     if ref is None:
